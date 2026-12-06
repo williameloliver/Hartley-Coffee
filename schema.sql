@@ -42,3 +42,22 @@ CREATE TABLE extra_stock (
   start_units VARCHAR(40) NOT NULL DEFAULT '',
   end_units VARCHAR(40) NOT NULL DEFAULT ''
 );
+
+-- Semana 12: control de acceso
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  username VARCHAR(30) NOT NULL UNIQUE,
+  role VARCHAR(10) NOT NULL CHECK (role IN ('admin','cajero')),
+  password_hash VARCHAR(255),          -- solo admin; los cajeros usan codigo de turno
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE access_log (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  username VARCHAR(30) NOT NULL,
+  ip VARCHAR(64) NOT NULL DEFAULT '',
+  event VARCHAR(20) NOT NULL,          -- login_ok | login_fail | login_locked | logout
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_access_log_created_at ON access_log (created_at);

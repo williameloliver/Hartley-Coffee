@@ -7,5 +7,15 @@ services:
     startCommand: gunicorn app:app
     healthCheckPath: /health
     envVars:
+      # Todos los secretos se cargan a mano en Render > Environment.
+      # sync: false = Render NO los toma del repositorio.
       - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: DAILY_SECRET
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
         sync: false

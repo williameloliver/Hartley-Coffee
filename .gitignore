@@ -1,0 +1,13 @@
+# Secretos: NUNCA subir a GitHub
+.env
+.env.*
+!.env.example
+herramientas/secreto_turno.txt
+
+# Base local y entornos
+*.db
+*.sqlite3
+.venv/
+venv/
+__pycache__/
+*.pyc

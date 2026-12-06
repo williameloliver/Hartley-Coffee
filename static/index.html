@@ -60,11 +60,40 @@
     .combo-preview-line:last-of-type{border-bottom:0}
     .combo-total{margin-top:9px;background:#fff;border-radius:13px;padding:10px 11px;font-size:13px;line-height:1.45}
     .hidden{display:none!important}
+    /* --- Control de acceso --- */
+    .login-screen{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#5b3c29,#9a7151 60%,#ead8c0);display:flex;align-items:center;justify-content:center;padding:18px}
+    .login-card{width:100%;max-width:380px;background:var(--card);border-radius:26px;padding:24px;box-shadow:0 20px 50px rgba(40,25,15,.35)}
+    .login-card .brand{color:var(--coffee);opacity:1}.login-card h1{margin:4px 0 2px;font-size:26px}
+    .login-error{background:#f4d8d4;color:#8d3931;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;margin-bottom:10px}
+    .userbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;font-size:13px;background:var(--card);border:1px solid #eadfd1;border-radius:16px;padding:8px 10px 8px 13px;box-shadow:0 4px 14px rgba(63,43,28,.06)}
+    .userbar button{border:0;border-radius:11px;padding:7px 11px;background:var(--cream);color:#4b3526;font-weight:800;font-size:12px}
+    .role-badge{display:inline-block;padding:2px 7px;border-radius:999px;background:#efe2d2;color:var(--coffee);font-weight:800;margin-left:4px;text-transform:uppercase;font-size:10px;letter-spacing:.05em}
+    body.role-cajero .admin-only{display:none!important}
+    body.role-cajero .tabbar{grid-template-columns:repeat(3,1fr)}
+    body.logged-out .tabbar, body.logged-out .wrap{visibility:hidden}
+    .code{font-family:ui-monospace,Consolas,monospace}
     @media(max-width:440px){.wrap{padding:14px}.hero h1{font-size:26px}.tabbar button{font-size:10px}.tabbar .ico{font-size:17px}.component-row{grid-template-columns:1fr 74px auto}}
   </style>
 </head>
-<body>
+<body class="logged-out">
+
+<!-- Pantalla de acceso (Semana 12: autenticación) -->
+<div id="loginScreen" class="login-screen">
+  <form class="login-card" onsubmit="doLogin(event)" autocomplete="on">
+    <div class="brand">Hartley Coffee</div>
+    <h1>Iniciar sesión</h1>
+    <p class="notice" style="margin:0 0 14px">Administrador: usuario y contraseña.<br>Cajero: usuario y <strong>código de turno de hoy</strong> (16 caracteres).</p>
+    <div id="loginError" class="login-error hidden"></div>
+    <div class="field"><label for="loginUser">Usuario</label><input id="loginUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></div>
+    <div class="field"><label for="loginPass">Contraseña o código de turno</label><input id="loginPass" name="password" type="password" autocomplete="current-password" maxlength="200" required></div>
+    <button id="loginBtn" class="primary" style="width:100%" type="submit">Entrar</button>
+    <p class="mini" style="margin:12px 0 0;text-align:center">🔒 Conexión cifrada · los códigos de turno vencen a medianoche</p>
+  </form>
+</div>
+
 <div class="wrap">
+
+<div class="userbar"><span>👤 <strong id="userName">—</strong><span id="userRole" class="role-badge"></span></span><button type="button" onclick="doLogout()">Cerrar sesión</button></div>
 
 <section id="view-sales" class="view active">
   <div class="hero">
@@ -211,21 +240,36 @@
 
   <div class="section"><div class="card">
     <button class="primary" style="width:100%;margin-bottom:9px" onclick="exportPDF()">📄 Exportar informe PDF</button>
-    <div class="toolbar"><button class="secondary" onclick="exportData()">Exportar respaldo</button><button class="secondary" onclick="document.getElementById('importFile').click()">Importar respaldo</button></div>
+    <div class="toolbar admin-only"><button class="secondary" onclick="exportData()">Exportar respaldo</button><button class="secondary" onclick="document.getElementById('importFile').click()">Importar respaldo</button></div>
     <input id="importFile" type="file" accept="application/json" hidden onchange="importData(event)">
-    <div class="divider"></div>
-    <button class="danger" style="width:100%" onclick="resetDay()">Comenzar jornada nueva</button>
-    <p class="notice">Los datos se guardan localmente en este iPhone. El stock final pasa a ser el inicial de la siguiente jornada.</p>
+    <div class="divider admin-only"></div>
+    <button class="danger admin-only" style="width:100%" onclick="resetDay()">Comenzar jornada nueva</button>
+    <p class="notice">Los datos se guardan en la base de datos PostgreSQL del servidor. El stock final pasa a ser el inicial de la siguiente jornada.</p>
   </div></div>
+
+  <!-- Gestión de usuarios y bitácora (solo administrador) -->
+  <div class="section admin-only"><div class="section-title"><h2>Equipo y accesos</h2><span class="pill">Solo admin</span></div>
+    <div class="card">
+      <div class="row" style="align-items:end">
+        <div class="field" style="margin:0"><label for="newCashier">Nuevo cajero</label><input id="newCashier" placeholder="ej: barista1" autocapitalize="none" spellcheck="false" maxlength="30"></div>
+        <button class="primary" style="flex:0 0 auto" onclick="addCashier()">Agregar</button>
+      </div>
+      <p class="notice">El código de turno de cada cajero se genera fuera de línea con <span class="code">herramientas/owve_acceso.py</span> y cambia todos los días.</p>
+      <div id="userList" class="list"></div>
+      <div class="divider"></div>
+      <h3 class="subhead">Últimos accesos</h3>
+      <div id="accessLog" class="list"></div>
+    </div>
+  </div>
 </section>
 
 </div>
 
 <div class="tabbar">
   <button class="active" onclick="showView('sales',this)"><span class="ico">☕</span>Ventas</button>
-  <button onclick="showView('expenses',this)"><span class="ico">🧾</span>Gastos</button>
+  <button class="admin-only" onclick="showView('expenses',this)"><span class="ico">🧾</span>Gastos</button>
   <button onclick="showView('inventory',this)"><span class="ico">📦</span>Stock</button>
-  <button onclick="showView('products',this)"><span class="ico">🏷️</span>Productos</button>
+  <button class="admin-only" onclick="showView('products',this)"><span class="ico">🏷️</span>Productos</button>
   <button onclick="showView('data',this)"><span class="ico">📊</span>Resumen</button>
 </div>
 
@@ -328,19 +372,96 @@ function migrateV2(x){
 let data=defaults();
 let saveQueue=Promise.resolve();
 let apiReady=false;
+let currentUser=null; // {username, role, shift}
+const isAdmin=()=>currentUser&&currentUser.role==="admin";
 
+class ApiError extends Error{constructor(status,message){super(message);this.status=status}}
+
+/* Todas las llamadas a la API pasan por aquí: envían la cookie de sesión,
+   la cabecera anti-CSRF y manejan 401 (sesión vencida) y 403 (sin permiso). */
 async function apiRequest(path, options={}){
   const response=await fetch(path,{
-    headers:{"Content-Type":"application/json",...(options.headers||{})},
-    ...options
+    ...options,
+    credentials:"same-origin",
+    headers:{"Content-Type":"application/json","X-Requested-With":"HartleyCoffee",...(options.headers||{})}
   });
-  if(!response.ok){
-    const detail=await response.text();
-    throw new Error(detail||("Error HTTP "+response.status));
+  let body=null;
+  try{body=await response.json()}catch(e){body=null}
+  if(response.status===401 && path!=="/api/login" && path!=="/api/me"){
+    showLogin("Tu sesión terminó. Vuelve a ingresar.");
   }
-  if(response.status===204) return null;
-  return response.json();
+  if(!response.ok){
+    throw new ApiError(response.status,(body&&body.error)||("Error HTTP "+response.status));
+  }
+  return body;
 }
+
+/* ---------- Control de acceso ---------- */
+function showLogin(message){
+  currentUser=null;apiReady=false;
+  document.body.className="logged-out";
+  document.getElementById("loginScreen").classList.remove("hidden");
+  const err=document.getElementById("loginError");
+  if(message){err.textContent=message;err.classList.remove("hidden")}else{err.classList.add("hidden")}
+  setTimeout(()=>document.getElementById("loginUser").focus(),50);
+}
+function applySession(user){
+  currentUser=user;
+  document.body.className="role-"+user.role;
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("userName").textContent=user.username;
+  document.getElementById("userRole").textContent=user.role==="admin"?"Admin":"Cajero";
+  // Si el cajero estaba en una pestaña de admin, lo devolvemos a Ventas
+  if(!isAdmin()) showView("sales",document.querySelector(".tabbar button"));
+}
+async function doLogin(ev){
+  ev.preventDefault();
+  const btn=document.getElementById("loginBtn"),err=document.getElementById("loginError");
+  const username=document.getElementById("loginUser").value.trim().toLowerCase();
+  const password=document.getElementById("loginPass").value;
+  btn.disabled=true;btn.textContent="Verificando…";err.classList.add("hidden");
+  try{
+    const user=await apiRequest("/api/login",{method:"POST",body:JSON.stringify({username,password})});
+    document.getElementById("loginPass").value="";
+    applySession(user);
+    await loadState();
+    toast("👋 Hola, "+user.username);
+  }catch(e){
+    err.textContent=e.message||"No se pudo iniciar sesión.";err.classList.remove("hidden");
+  }finally{btn.disabled=false;btn.textContent="Entrar"}
+}
+async function doLogout(){
+  try{await apiRequest("/api/logout",{method:"POST",body:"{}"})}catch(e){}
+  data=defaults();
+  showLogin();
+}
+async function loadTeam(){
+  if(!isAdmin()) return;
+  try{
+    const users=await apiRequest("/api/users");
+    document.getElementById("userList").innerHTML=users.map(u=>`
+      <div class="item"><div class="main"><strong>${u.role==="admin"?"🔑":"🧑‍🍳"} ${escapeHtml(u.username)}</strong><small>${u.role==="admin"?"Administrador":"Cajero"} · ${u.active?"activo":"desactivado"}</small></div>
+      ${u.role==="admin"?"":`<div><button class="mini" style="border:0;background:none" onclick="toggleCashier(${u.id},${!u.active})">${u.active?"desactivar":"activar"}</button><br><button class="mini" style="border:0;background:none;color:#8d3931" onclick="removeCashier(${u.id})">eliminar</button></div>`}</div>`).join("");
+    const log=await apiRequest("/api/access-log");
+    const labels={login_ok:"✅ ingreso",login_fail:"❌ clave incorrecta",login_locked:"⛔ bloqueado",logout:"🚪 salida"};
+    document.getElementById("accessLog").innerHTML=log.length?log.slice(0,12).map(r=>`
+      <div class="item"><div class="main"><strong>${escapeHtml(r.username)}</strong><small>${labels[r.event]||escapeHtml(r.event)}</small></div><div class="mini">${escapeHtml(r.at)}</div></div>`).join(""):`<div class="empty">Sin registros.</div>`;
+  }catch(e){console.error(e)}
+}
+async function addCashier(){
+  const el=document.getElementById("newCashier"),username=el.value.trim().toLowerCase();
+  if(!/^[a-z0-9_.-]{3,30}$/.test(username)){alert("Usuario: 3 a 30 caracteres (letras minúsculas, números, punto o guion).");return}
+  try{await apiRequest("/api/users",{method:"POST",body:JSON.stringify({username})});el.value="";toast("🧑‍🍳 Cajero agregado");loadTeam()}
+  catch(e){alert(e.message)}
+}
+async function toggleCashier(id,active){
+  try{await apiRequest("/api/users/"+id,{method:"PATCH",body:JSON.stringify({active})});loadTeam()}catch(e){alert(e.message)}
+}
+async function removeCashier(id){
+  if(!confirm("¿Eliminar este cajero?"))return;
+  try{await apiRequest("/api/users/"+id,{method:"DELETE",body:"{}"});loadTeam()}catch(e){alert(e.message)}
+}
+/* --------------------------------------- */
 function setDbStatus(message, ok=true){
   const el=document.getElementById("dbStatus");
   if(el){el.textContent=message;el.style.color=ok?"#d9f4df":"#ffe0dc";}
@@ -351,34 +472,57 @@ async function persistState(){
   saveQueue=saveQueue.then(()=>apiRequest("/api/state",{
     method:"PUT",body:JSON.stringify(snapshot)
   })).then(()=>setDbStatus("● Base de datos conectada · cambios guardados",true))
-    .catch(err=>{console.error(err);setDbStatus("● Error al guardar en la base de datos",false);});
+    .catch(async err=>{
+      console.error(err);
+      if(err.status===401) return;
+      setDbStatus("● "+(err.status===403?"Sin permiso: ":"Error al guardar: ")+err.message,false);
+      // Si el servidor rechazó el cambio, volvemos a mostrar lo que hay en la base
+      if(err.status===403||err.status===409){toast("⛔ "+err.message);await loadState()}
+    });
   return saveQueue;
 }
 function save(){
   render();
   persistState();
 }
-async function initializeApp(){
+async function loadState(){
   try{
+    apiReady=false;
     const remote=await apiRequest("/api/state");
     if(remote && remote.products){
       data=remote;
       data.products=(data.products||[]).map(p=>hydrateProduct(p));
       if(!data.inventory) data.inventory=defaults().inventory;
       if(!data.inventory.extraStock) data.inventory.extraStock={};
-    }else{
+    }else if(isAdmin()){
       data=defaults();
       apiReady=true;
       await persistState();
+    }else{
+      data=defaults();data.products=[];
+      render();
+      setDbStatus("● El administrador aún no configura la cafetería.",false);
+      return;
     }
     apiReady=true;
     render();
-    setDbStatus("● Base de datos conectada · PostgreSQL / SQLite",true);
+    loadTeam();
+    setDbStatus("● Base de datos conectada · sesión segura",true);
   }catch(err){
     console.error(err);
     apiReady=false;
+    if(err.status===401) return;
     setDbStatus("● No se pudo conectar con el servidor. Recarga cuando esté disponible.",false);
     document.getElementById("productButtons").innerHTML='<div class="empty">No fue posible cargar los datos. Verifica la conexión con el servidor.</div>';
+  }
+}
+async function initializeApp(){
+  try{
+    const user=await apiRequest("/api/me");
+    applySession(user);
+    await loadState();
+  }catch(err){
+    showLogin(err.status===401?null:"No se pudo conectar con el servidor.");
   }
 }
 function money(n){return new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(Number(n)||0)}
@@ -436,6 +580,7 @@ function addBulkSale(){
   document.getElementById("bulkQty").value="";save();toast("✅ "+qty+" unidades agregadas");
 }
 function addExpense(){
+  if(!isAdmin()){alert("Solo el administrador puede hacer esto.");return}
   const amount=Number(document.getElementById("expenseAmount").value),description=document.getElementById("expenseDescription").value.trim(),category=document.getElementById("expenseCategory").value;
   if(!amount||amount<=0){alert("Ingresa un monto válido.");return}
   data.expenses.unshift({id:uid(),amount,description:description||category,category,ts:Date.now()});
@@ -534,6 +679,7 @@ function updateComboPreview(){
   total.innerHTML=`<strong>Consumo esperado por cada combo vendido:</strong><br>${parts.length?parts.map(escapeHtml).join(" + "):"Sin consumo de inventario configurado."}`;
 }
 function addProduct(){
+  if(!isAdmin()){alert("Solo el administrador puede hacer esto.");return}
   const type=document.getElementById("productType").value,name=document.getElementById("productName").value.trim(),price=Number(document.getElementById("productPrice").value);
   if(!name||!price||price<=0){alert("Ingresa nombre y precio válidos.");return}
   let p;
@@ -554,9 +700,9 @@ function addProduct(){
   document.getElementById("comboComponents").innerHTML="";
   updateProductForm();save();toast("🏷️ Producto agregado");
 }
-function deleteSale(id){if(confirm("¿Eliminar esta venta?")){data.sales=data.sales.filter(x=>x.id!==id);save()}}
-function deleteExpense(id){if(confirm("¿Eliminar este gasto?")){data.expenses=data.expenses.filter(x=>x.id!==id);save()}}
-function deleteProduct(id){
+function deleteSale(id){if(!isAdmin())return;if(confirm("¿Eliminar esta venta?")){data.sales=data.sales.filter(x=>x.id!==id);save()}}
+function deleteExpense(id){if(!isAdmin())return;if(confirm("¿Eliminar este gasto?")){data.expenses=data.expenses.filter(x=>x.id!==id);save()}}
+function deleteProduct(id){if(!isAdmin())return;
   const usedByCombo=data.products.some(p=>p.type==="combo"&&(p.components||[]).some(c=>c.productId===id));
   if(usedByCombo){alert("Este producto está siendo usado dentro de un combo. Elimina o modifica ese combo primero.");return}
   if(confirm("¿Eliminar este producto?")){data.products=data.products.filter(x=>x.id!==id);delete data.inventory.extraStock[id];save()}
@@ -615,13 +761,13 @@ function render(){
   const movements=[...data.sales.map(x=>({...x,type:"sale",amount:Number(x.price)*Number(x.qty||1)})),...data.expenses.map(x=>({...x,type:"expense",amount:Number(x.amount)}))].sort((a,b)=>b.ts-a.ts).slice(0,10);
   document.getElementById("recentList").innerHTML=movements.length?movements.map(x=>x.type==="sale"?`
     <div class="item"><div class="main"><strong>${escapeHtml(x.name)}${Number(x.qty||1)>1?" × "+Number(x.qty||1):""}</strong><small>${dateText(x.ts)} · ${x.mode==="bulk"?"carga de cierre":"venta rápida"}</small></div>
-    <div><div class="amount pos">+${money(x.amount)}</div><button class="mini" style="border:0;background:none" onclick="deleteSale('${x.id}')">eliminar</button></div></div>`:`
-    <div class="item"><div class="main"><strong>🧾 ${escapeHtml(x.description)}</strong><small>${escapeHtml(x.category)} · ${dateText(x.ts)}</small></div><div><div class="amount neg">-${money(x.amount)}</div><button class="mini" style="border:0;background:none" onclick="deleteExpense('${x.id}')">eliminar</button></div></div>`).join(""):`<div class="empty">Todavía no hay movimientos.</div>`;
+    <div><div class="amount pos">+${money(x.amount)}</div><button class="mini admin-only" style="border:0;background:none" onclick="deleteSale('${x.id}')">eliminar</button></div></div>`:`
+    <div class="item"><div class="main"><strong>🧾 ${escapeHtml(x.description)}</strong><small>${escapeHtml(x.category)} · ${dateText(x.ts)}</small></div><div><div class="amount neg">-${money(x.amount)}</div><button class="mini admin-only" style="border:0;background:none" onclick="deleteExpense('${x.id}')">eliminar</button></div></div>`).join(""):`<div class="empty">Todavía no hay movimientos.</div>`;
 
-  document.getElementById("expenseList").innerHTML=data.expenses.length?data.expenses.map(x=>`<div class="item"><div class="main"><strong>${escapeHtml(x.description)}</strong><small>${escapeHtml(x.category)} · ${dateText(x.ts)}</small></div><div><div class="amount neg">-${money(x.amount)}</div><button class="mini" style="border:0;background:none" onclick="deleteExpense('${x.id}')">eliminar</button></div></div>`).join(""):`<div class="empty">No hay gastos registrados.</div>`;
+  document.getElementById("expenseList").innerHTML=data.expenses.length?data.expenses.map(x=>`<div class="item"><div class="main"><strong>${escapeHtml(x.description)}</strong><small>${escapeHtml(x.category)} · ${dateText(x.ts)}</small></div><div><div class="amount neg">-${money(x.amount)}</div><button class="mini admin-only" style="border:0;background:none" onclick="deleteExpense('${x.id}')">eliminar</button></div></div>`).join(""):`<div class="empty">No hay gastos registrados.</div>`;
 
   document.getElementById("productList").innerHTML=data.products.length?data.products.map(p=>`
-    <div class="item"><div class="main"><strong>${typeIcon(p.type)} ${escapeHtml(p.name)}</strong><small>${productDetail(p)}</small></div><div><div class="amount">${money(p.price)}</div><button class="mini" style="border:0;background:none" onclick="deleteProduct('${p.id}')">eliminar</button></div></div>`).join(""):`<div class="empty">No hay productos.</div>`;
+    <div class="item"><div class="main"><strong>${typeIcon(p.type)} ${escapeHtml(p.name)}</strong><small>${productDetail(p)}</small></div><div><div class="amount">${money(p.price)}</div><button class="mini admin-only" style="border:0;background:none" onclick="deleteProduct('${p.id}')">eliminar</button></div></div>`).join(""):`<div class="empty">No hay productos.</div>`;
 
   const i=data.inventory;
   setIfNotFocused("startCups",i.startCups);setIfNotFocused("endCups",i.endCups);setIfNotFocused("startGrams",i.startGrams);setIfNotFocused("endGrams",i.endGrams);setIfNotFocused("dayNotes",i.notes);
@@ -668,12 +814,13 @@ function refreshComboSelects(){
 function exportData(){
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="hartley-coffee-respaldo-"+data.dayDate+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),500);
 }
-function importData(ev){
+function importData(ev){if(!isAdmin())return;
   const file=ev.target.files[0];if(!file)return;const r=new FileReader();
   r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.products||!x.sales||!x.expenses)throw new Error();x.products=x.products.map(p=>hydrateProduct(p));if(!x.inventory.extraStock)x.inventory.extraStock={};data=x;save();toast("✅ Respaldo importado")}catch(e){alert("Ese archivo no parece ser un respaldo válido.")}};
   r.readAsText(file);ev.target.value="";
 }
 function resetDay(){
+  if(!isAdmin()){alert("Solo el administrador puede hacer esto.");return}
   if(!confirm("¿Comenzar una jornada nueva? Se conservarán productos y recetas. El stock final pasará a ser el stock inicial."))return;
   const old=data.inventory,extraStock={};
   for(const p of data.products.filter(p=>p.type==="extra")){
@@ -730,4 +877,4 @@ function exportPDF(){
 initializeApp();
 </script>
 </body>
-  </html>
+</html>
